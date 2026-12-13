@@ -1,0 +1,50 @@
+name: Implicit GITHUB_TOKEN control
+
+on:
+  push:
+    branches:
+      - research/implicit-github-token-20261213
+
+permissions: {}
+
+jobs:
+  positive-write:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - id: probe
+        uses: ./.github/actions/implicit-token
+        with:
+          release-token: adk-js-release-token-lab-implicit-417
+          expect-write: 'true'
+      - name: Verify positive result
+        shell: bash
+        run: |
+          set -euo pipefail
+          test '${{ steps.probe.outputs.result }}' = 'WRITE_GRANTED'
+          git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" "refs/heads/${{ steps.probe.outputs.branch }}" \
+            | grep -F "refs/heads/${{ steps.probe.outputs.branch }}"
+
+  negative-read-only:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - id: probe
+        uses: ./.github/actions/implicit-token
+        with:
+          release-token: adk-js-release-token-lab-implicit-417
+          expect-write: 'false'
+      - name: Verify matched negative result
+        shell: bash
+        run: |
+          set -euo pipefail
+          test '${{ steps.probe.outputs.result }}' = 'WRITE_DENIED'
+          if git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" "refs/heads/${{ steps.probe.outputs.branch }}" | grep -q .; then
+            echo 'FAIL: read-only control branch exists' >&2
+            exit 1
+          fi
+          echo 'PASS: read-only control branch absent'
