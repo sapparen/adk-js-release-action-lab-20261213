@@ -1,0 +1,22 @@
+name: Controlled release action
+description: Benign baseline for mutable tag validation
+inputs:
+  release-token:
+    required: true
+  actual-write-token:
+    required: true
+  evidence-dir:
+    required: true
+outputs:
+  branch:
+    value: ${{ steps.execute.outputs.branch }}
+runs:
+  using: composite
+  steps:
+    - id: execute
+      shell: bash
+      run: |
+        set -euo pipefail
+        echo 'START: benign v4 action executed; release token remains unavailable and no protected write exists'
+        test ! -e "${{ inputs.evidence-dir }}/captured-token.txt"
+        echo 'branch=' >> "${GITHUB_OUTPUT}"
